@@ -1,0 +1,106 @@
+# Power BI Guide - Blinkit Sales Dashboard
+
+A step-by-step walkthrough to rebuild the dashboard in `Blinkit_Dashboard.pbix`.
+
+## 1. Load the data
+
+1. Open Power BI Desktop -> **Home -> Get data -> Excel workbook**.
+2. Choose `BlinkIT Grocery Data.xlsx` and tick **Table1** -> **Transform Data**.
+
+## 2. Clean the data in Power Query
+
+**Set data types**
+
+| Column | Type |
+|---|---|
+| Item Fat Content, Item Identifier, Item Type | Text |
+| Outlet Identifier, Outlet Location Type, Outlet Size, Outlet Type | Text |
+| Outlet Establishment Year, Rating | Whole Number |
+| Item Visibility, Item Weight, Sales | Decimal Number |
+
+**Standardise Item Fat Content** (select the column -> **Transform -> Replace Values**, three times):
+
+| Value to find | Replace with |
+|---|---|
+| `LF` | `Low Fat` |
+| `low fat` | `Low Fat` |
+| `reg` | `Regular` |
+
+Result: only two clean categories, **Low Fat** and **Regular**.
+
+Equivalent M code:
+
+```m
+#"Replaced Value"  = Table.ReplaceValue(#"Changed Type","LF","Low Fat",Replacer.ReplaceText,{"Item Fat Content"}),
+#"Replaced Value1" = Table.ReplaceValue(#"Replaced Value","low fat","Low Fat",Replacer.ReplaceText,{"Item Fat Content"}),
+#"Replaced Value2" = Table.ReplaceValue(#"Replaced Value1","reg","Regular",Replacer.ReplaceText,{"Item Fat Content"})
+```
+
+Click **Close & Apply**.
+
+> Note: Item Weight has 1,463 blank values and Item Visibility has 526 zeros. The dashboard leaves them as they are; they do not affect the sales visuals.
+
+## 3. Create the DAX measures
+
+**Modeling -> New measure** on `Table1`:
+
+```DAX
+TOTAL SALES = SUM(Table1[Sales])
+AVG SALES   = AVERAGE(Table1[Sales])
+NO OF ITEMS = COUNT(Table1[Item Identifier])
+AVG RATING  = AVERAGE(Table1[Rating])
+```
+
+Format TOTAL SALES and AVG SALES as decimal numbers with 0-2 places, and AVG RATING with 1-2 places.
+
+## 4. Create the Matrix (metric selector) table
+
+The dashboard uses a field-parameter table named `Matrix` so users can pick which KPI to show.
+
+1. **Modeling -> New parameter -> Fields**.
+2. Name it `Matrix` and add the four measures in this order: TOTAL SALES, AVG SALES, NO OF ITEMS, AVG RATING.
+3. Tick **Add slicer to this page**.
+
+## 5. Set the page
+
+**View -> Page view -> Actual size**, then **Format page -> Canvas settings -> Custom 1280 x 720**. Add a background shape and a title text box.
+
+## 6. Build the visuals
+
+| # | Visual | Fields |
+|---|---|---|
+| 1 | Card (multi) | TOTAL SALES, AVG SALES, NO OF ITEMS, AVG RATING |
+| 2 | Donut | Legend: Item Fat Content - Values: TOTAL SALES |
+| 3 | Donut | Legend: Outlet Size - Values: TOTAL SALES |
+| 4 | Clustered bar | Y-axis: Item Type - X-axis: TOTAL SALES |
+| 5 | Clustered bar | Y-axis: Outlet Location Type - X-axis: TOTAL SALES - Legend: Item Fat Content |
+| 6 | Line | X-axis: Outlet Establishment Year - Y-axis: Sum of Sales |
+| 7 | Funnel | Category: Outlet Location Type - Values: TOTAL SALES |
+| 8 | Matrix | Rows: Outlet Type - Values: Sum of Sales, Min of Item Identifier, Avg of Sales, Sum of Rating, Sum of Item Visibility |
+| 9 | Slicer | Outlet Location Type |
+| 10 | Slicer | Outlet Size |
+| 11 | Slicer | Item Type |
+| 12 | Slicer | Matrix (metric selector) |
+
+## 7. Design and polish
+
+1. Use a consistent colour theme (the file uses the built-in CY24SU10 base theme).
+2. Add icons and KPI background images (home, filter, reset, info, rating) as picture visuals.
+3. Sort bar charts descending by TOTAL SALES.
+4. Turn on data labels for the donuts, bars and funnel.
+5. Use **View -> Selection pane** to name and order every object.
+6. Optionally add a **Reset** button using a bookmark that clears all slicers.
+
+## 8. Publish and share
+
+1. Save as `Blinkit_Dashboard.pbix`.
+2. **Home -> Publish** to a Power BI workspace, or commit the `.pbix` to GitHub together with `README.md` and `column_transformations.png`.
+
+## 9. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Can't find the file" on refresh | Update the path in **Data source settings -> Change Source** |
+| Fat Content shows 4-5 categories | Re-check the three Replace Values steps (case-sensitive) |
+| Measure shows blank | Make sure the matching column is numeric, not text |
+| Visual not filtering | **Format -> Edit interactions** on the slicer |
